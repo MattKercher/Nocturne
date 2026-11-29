@@ -634,71 +634,79 @@ class Base(GObject.Object):
         #   bool - whether the network request was successful
         #   list - a list of song IDs sorted by ListenBrainz top songs for an artist
 
-        if model := self.loaded_models.get(artist_id):
-            if token := secret.get_plain_password("listenbrainz"):
-                self.verifyArtist(artist_id, use_threading=False)
+        if not (model := self.loaded_models.get(artist_id)) or not (token := secret.get_plain_password("listenbrainz")):
+            return True, []
 
-                headers = {
-                    "Authorization": f"Token {token}",
-                    "User-Agent": f"com.jeffser.Nocturne/{get_nocturne_version()} ( https://github.com/MattKercher/Nocturne )",
-                    "Content-Type": "application/json"
-                }
+        self.verifyArtist(artist_id, use_threading=False)
 
-                if not (mb_id := model.get_property("musicBrainzId")):
-                    if song_ids := self.getTopSongs(artist_id, count=1):
-                        song_id = song_ids[0]
-                        if song_id not in self.loaded_models:
-                            self.verifySong(song_id, use_threading=False)
-                        if (song_name := self.loaded_models.get(song_id).get_property('title')) and (artist_name := model.get_property("name")):
-                            try:
-                                response = requests.get(f"https://api.listenbrainz.org/1/metadata/lookup", params={'artist_name':artist_name, 'recording_name':song_name}, headers=headers)
-                            except Exception as e:
-                                logger.warning(f'ListenBrainz MBID lookup failed with {e}')
-                                return False, []
-                            if mb_ids := response.json().get("artist_mbids", []):
-                                mb_id = mb_ids[0]
-                            time.sleep(1.2) #prevent API flood protection
-                if not mb_id:
-                    return True, []
+        headers = {
+            "Authorization": f"Token {token}",
+            "User-Agent": f"com.jeffser.Nocturne/{get_nocturne_version()} ( https://jeffser.com/nocturne/ )",
+            "Content-Type": "application/json"
+        }
 
-                try:
-                    response = requests.get(f"https://api.listenbrainz.org/1/popularity/top-recordings-for-artist/{mb_id}", headers=headers)
-                except Exception as e:
-                    logger.warning(f'ListenBrainz popularity lookup failed with {e}')
-                    return False, []
+        #Fetch MusicBrainzID if missing
+        if not (mb_id := model.get_property("musicBrainzId")):
+            if song_ids := self.getTopSongs(artist_id, count=1):
+                song_id = song_ids[0]
+                if song_id not in self.loaded_models:
+                    self.verifySong(song_id, use_threading=False)
+                if (song_name := self.loaded_models.get(song_id).get_property('title')) and (artist_name := model.get_property("name")):
+                    try:
+                        response = requests.get(f"https://api.listenbrainz.org/1/metadata/lookup", params={'artist_name':artist_name, 'recording_name':song_name}, headers=headers)
+                    except Exception as e:
+                        logger.warning(f'ListenBrainz MBID lookup failed with {e}')
+                        return False, []
+                    if mb_ids := response.json().get("artist_mbids", []):
+                        mb_id = mb_ids[0]
+                    time.sleep(1.2) #prevent API flood protection
+        if not mb_id:
+            return True, []
 
-                listenbrainz_songs = response.json()
-                local_songs = [self.loaded_models.get(song_id) for song_id in self.getArtistSongs(artist_id)]
+        #Fetch ListenBrainz top songs for artist
+        try:
+            response = requests.get(f"https://api.listenbrainz.org/1/popularity/top-recordings-for-artist/{mb_id}", headers=headers)
+            response.raise_for_status()
+            listenbrainz_songs = response.json()
+        except requests.exceptions.JSONDecodeError as e:
+            logger.warning(f'Invalid JSON returned by ListenBrainz API with {e}')
+            return False, []
+        except requests.exceptions.RequestException as e:
+            logger.warning(f'ListenBrainz popularity request failed with {e}')
+            return False, []
 
-                album_lookup = {
-                    (
-                        (song.get_property("title") or "").lower(),
-                        (song.get_property("album") or "").lower()
-                    ):
-                    song.get_property("id") for song in local_songs
-                }
-                title_lookup = {(song.get_property("title") or "").lower(): song.get_property('id') for song in local_songs}
+        local_songs = [self.loaded_models.get(song_id) for song_id in self.getArtistSongs(artist_id)]
 
-                top_songs = []
-                for track in listenbrainz_songs:
-                    if len(top_songs) >= count: break
+        # Create lookup table for title + album
+        # Including album reduces incorrect live/demo music matches
+        album_lookup = {
+            (
+                (song.get_property("title") or "").lower(),
+                (song.get_property("album") or "").lower()
+            ):
+            song.get_property("id") for song in local_songs
+        }
 
-                    # Check for exact title and album match
-                    # Avoids a lot of live music clutter to include album
-                    album_key = (
-                        (track.get("recording_name") or "").lower(),
-                        (track.get("release_name") or "").lower()
-                    )
-                    # Fall back to just the title if title + album not found
-                    title_key = (track.get("recording_name") or "").lower()
+        # Create lookup table for only the title
+        # Allows falling back if the correct album isn't present (good for best ofs)
+        title_lookup = {(song.get_property("title") or "").lower(): song.get_property('id') for song in local_songs}
 
-                    if album_key in album_lookup:
-                        top_songs.append(album_lookup.get(album_key))
-                    elif title_key in title_lookup:
-                        top_songs.append(title_lookup.get(title_key))
+        top_songs = []
+        for track in listenbrainz_songs:
+            if len(top_songs) >= count: break
 
-                return True, top_songs
-        return True, []
+            album_key = (
+                (track.get("recording_name") or "").lower(),
+                (track.get("release_name") or "").lower()
+            )
+            title_key = (track.get("recording_name") or "").lower()
+
+            if album_key in album_lookup:
+                top_songs.append(album_lookup.get(album_key))
+            elif title_key in title_lookup:
+                top_songs.append(title_lookup.get(title_key))
+
+        return True, top_songs
 
     def scrobble(self, model_id:str, playtime:int=0, submission:bool=True):
         # the id is for a Song, this is how views are stored
