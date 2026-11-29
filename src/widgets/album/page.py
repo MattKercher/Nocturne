@@ -13,13 +13,22 @@ class DiscIndicator(Gtk.ListBoxRow):
 
     def __init__(self, discNumber:int):
         self.discNumber = discNumber
+
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        box.set_halign(Gtk.Align.START)
+        box.set_valign(Gtk.Align.CENTER)
+        icon = Gtk.Image.new_from_icon_name("cd-symbolic")
+        label = Gtk.Label(
+            label=_("Disc {}").format(self.discNumber),
+            xalign=0,
+            halign=Gtk.Align.START,
+            css_classes=["title-2"]
+        )
+        box.append(icon)
+        box.append(label)
+
         super().__init__(
-            child=Gtk.Label(
-                label=_("Disc {}").format(self.discNumber),
-                xalign=0,
-                halign=Gtk.Align.START,
-                css_classes=["title-2"]
-            ),
+            child=box,
             css_classes=["p10"],
             activatable=False
         )
@@ -35,6 +44,7 @@ class AlbumPage(Adw.NavigationPage):
     song_list_el = Gtk.Template.Child()
     context_wrap_el = Gtk.Template.Child()
     cover_el = Gtk.Template.Child()
+    song_spinner_el = Gtk.Template.Child()
 
     def __init__(self, id:str):
         self.id = id
@@ -114,6 +124,7 @@ class AlbumPage(Adw.NavigationPage):
             integration = Gtk.Application.get_default().get_property('integration')
             GLib.idle_add(lambda: is_current() and self.song_list_el.list_el.remove_all())
             GLib.idle_add(lambda: is_current() and self.song_list_el.main_stack.set_visible_child_name('content' if len(song_list) > 0 else 'no-content'))
+            GLib.idle_add(self.song_spinner_el.set_visible, bool(len(song_list)))
             song_ids = [s.get('id') for s in song_list]
             discs = []
             for song_id in song_ids:
@@ -125,11 +136,13 @@ class AlbumPage(Adw.NavigationPage):
                 if discNumber > 0 and discNumber not in discs:
                     discs.append(discNumber)
                 GLib.idle_add(lambda sid=song_id: is_current() and add_row(sid))
-            for disc in discs:
-                GLib.idle_add(lambda d=disc: is_current() and self.song_list_el.list_el.append(DiscIndicator(d)))
+            if len(discs) > 1:
+                for disc in discs:
+                    GLib.idle_add(lambda d=disc: is_current() and self.song_list_el.list_el.append(DiscIndicator(d)))
 
             GLib.idle_add(lambda: is_current() and self.song_list_el.list_el.invalidate_sort())
             GLib.idle_add(lambda: is_current() and self.connect_rows())
+            GLib.idle_add(self.song_spinner_el.set_visible, False)
         if len(list(self.song_list_el.list_el)) != len(song_list):
             threading.Thread(target=run, daemon=True).start()
 
