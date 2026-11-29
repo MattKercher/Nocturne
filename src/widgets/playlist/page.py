@@ -39,7 +39,7 @@ class PlaylistPage(Adw.NavigationPage):
         context_buttons = get_context_buttons_list(context, self.id)
         for btn in context_buttons:
             self.context_wrap_el.append(btn)
-        integration.connect_to_model(self.id, 'entry', self.update_song_list)
+        integration.connect_to_model(self.id, 'verified', self.update_song_list)
 
         self.song_list_el.playlist_id = self.id
         self.song_ids = []
@@ -120,7 +120,13 @@ class PlaylistPage(Adw.NavigationPage):
             self.current_offset += 50
             GLib.idle_add(setattr, self, 'loading', False)
 
-    def update_song_list(self, song_list:list):
+    def update_song_list(self, verified:bool):
+        if not verified:
+            return
+
+        integration = Gtk.Application.get_default().get_property('integration')
+        song_list = integration.loaded_models.get(self.id).get_property('entry')
+
         self.song_list_el.list_el.remove_all()
         self.song_list_el.main_stack.set_visible_child_name('content' if len(song_list) > 0 else 'no-content')
         self.song_ids = [s.get('id') for s in song_list]
