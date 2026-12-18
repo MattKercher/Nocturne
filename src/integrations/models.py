@@ -149,16 +149,17 @@ class SongDetails(GObject.Object):
 
     id = GObject.Property(type=str, default="")
     title = GObject.Property(type=str, default="")
-    album = GObject.Property(type=str, nick=_("Album"))
+    description = GObject.Property(type=str, nick=_("Description"), default="")
+    album = GObject.Property(type=str, nick=_("Album"), default="")
     albumId = GObject.Property(type=str, default="")
-    artist = GObject.Property(type=str, nick=_("Display Artist"))
+    artist = GObject.Property(type=str, nick=_("Display Artist"), default="")
     artistId = GObject.Property(type=str, default="")
-    musicBrainzId = GObject.Property(type=str, nick=_("MusicBrainz ID"))
+    musicBrainzId = GObject.Property(type=str, nick=_("MusicBrainz ID"), default="")
     track = GObject.Property(type=int, nick=_("Track Number"))
     year = GObject.Property(type=int, nick=_("Year"))
     size = GObject.Property(type=int, nick=_("Size"))
-    codec = GObject.Property(type=str, nick=_("Codec"))
-    suffix = GObject.Property(type=str, nick=_("Suffix"))
+    codec = GObject.Property(type=str, nick=_("Codec"), default="")
+    suffix = GObject.Property(type=str, nick=_("Suffix"), default="")
     starred = GObject.Property(type=bool, default=False, nick=_("Favorite"))
     duration = GObject.Property(type=int, nick=_("Duration"))
 
@@ -167,7 +168,7 @@ class SongDetails(GObject.Object):
     samplingRate = GObject.Property(type=int, nick=_("Sampling Rate"))
     channelCount = GObject.Property(type=int, nick=_("Channel Count"))
 
-    path = GObject.Property(type=str, nick=_("Path"))
+    path = GObject.Property(type=str, nick=_("Path"), default="")
     discNumber = GObject.Property(type=int, nick=_("Disc Number"))
     bpm = GObject.Property(type=int, nick=_("BPM"))
     genres = GObject.Property(type=GObject.TYPE_PYOBJECT, nick=_("Genres")) # list
