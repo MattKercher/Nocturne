@@ -60,11 +60,9 @@ class ArtistSongsPage(Adw.NavigationPage):
         Adw.NavigationPage.do_showing(self)
 
     def fetch_songs(self):
-        if root := self.get_root():
-            if app := root.get_application():
-                if integration := app.get_property('integration'):
-                    self.song_list = integration.getArtistSongs(self.id)
-                    self.search()
+        integration = Gtk.Application.get_default().get_property('integration')
+        self.song_list = integration.getArtistSongs(self.id)
+        self.search()
 
     def search(self):
         def append_widgets(ids_to_add:list):
@@ -82,12 +80,6 @@ class ArtistSongsPage(Adw.NavigationPage):
         if self.searching:
             return
 
-        #Ensure integration is available
-        if root := self.get_root():
-            if app := root.get_application():
-                if not (integration := app.get_property('integration')):
-                    return
-
         if self.reorder:
             success = self.sort_list()
             if not success:
@@ -97,6 +89,7 @@ class ArtistSongsPage(Adw.NavigationPage):
         ids_to_show = []
         query = ""
         if query := self.search_entry_el.get_text():
+            integration = Gtk.Application.get_default().get_property('integration')
             current_artist = integration.loaded_models.get(self.id).get_property("name")
             for item_id in self.item_ids:
                 if model := integration.loaded_models.get(item_id):
@@ -149,11 +142,7 @@ class ArtistSongsPage(Adw.NavigationPage):
         threading.Thread(target=run, daemon=True).start()
 
     def sort_list(self):
-        #Ensure integration is available
-        if root := self.get_root():
-            if app := root.get_application():
-                if not (integration := app.get_property('integration')):
-                    return
+        integration = Gtk.Application.get_default().get_property('integration')
 
         #Get popover menu item states
         sort_order = self.action_group.lookup_action("sort-order").get_state().get_string()
