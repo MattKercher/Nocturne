@@ -7,7 +7,7 @@ template $NocturneRadiosPage: Adw.NavigationPage {
   child: Adw.ToolbarView {
     [top]
     Adw.HeaderBar {
-      title-widget: Gtk.SearchEntry {
+      title-widget: Gtk.SearchEntry search_entry_el {
         hexpand: true;
         key-capture-widget: main_stack;
         placeholder-text: _("Radios");
@@ -16,6 +16,16 @@ template $NocturneRadiosPage: Adw.NavigationPage {
           label: _("Search radios");
         }
       };
+
+      [end]
+      Gtk.ToggleButton fav_filter_el {
+        styles [
+          "flat"
+        ]
+        icon-name: bind $get_heart_icon(fav_filter_el.active) as <string>;
+        tooltip-text: _("Favorites Only");
+        toggled => $on_fav_filter_toggled();
+      }
 
       [end]
       Gtk.Button add_radio_el {
