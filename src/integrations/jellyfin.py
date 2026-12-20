@@ -1625,6 +1625,8 @@ class Jellyfin(Base):
             }
         )
 
+        print(f"Song Count: {song.get('UserData', {}).get('PlayCount')}")
+
         # Limitations:
         # - no bpm
         return models.SongDetails(
@@ -1651,7 +1653,8 @@ class Jellyfin(Base):
             artists=[{'name': art.get('Name'), 'id': art.get('Id')} for art in song.get('ArtistItems', [])],
             trackGain=song.get('NormalizationGain', 0.0),
             albumGain=song.get('AlbumNormalizationGain', 0.0),
-            channelCount=((song.get('MediaSources') or [{}])[0].get('MediaStreams') or [{}])[0].get('Channels', 0)
+            channelCount=((song.get('MediaSources') or [{}])[0].get('MediaStreams') or [{}])[0].get('Channels', 0),
+            playCount = song.get("UserData", {}).get("PlayCount")
         )
 
     def getServerInformation(self) -> dict:
